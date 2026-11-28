@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 _TEST_DIR = tempfile.mkdtemp(prefix="tres-comas-tests-")
+os.environ["TRES_COMAS_SCHEDULER"] = "0"  # no test starts a real scheduler
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_TEST_DIR, "test.db")
 
 import pytest  # noqa: E402

@@ -4,6 +4,31 @@
 
 ---
 
+## T5 import, spike probe, T7 FX half — 2026-11-28
+
+Branch `claude/nice-darwin-p5e56r`. Ran via `/orchestrate` with eight workers; every diff was reviewed, and each was accepted without a send-back.
+
+- [ADDED] **T5 (F2)** Wealthsimple activity import:
+  - Importer interface and parser (sonnet/medium).
+  - Import service and API with D-29 keys, a no-write preview and all-or-nothing import through the ledger (sonnet/high).
+  - Import CSV panel (haiku/medium).
+  - The rules come from Musa's header screenshots (D-30). The real values in them were not copied anywhere; the fixtures are invented.
+- [ADDED] **Spike prep:** registry scopes gain `rename` and `fixed` params (D-31, sonnet/medium), and a provider probe script that Musa runs on a laptop (sonnet/medium). No real provider call was made.
+- [ADDED] **T7 FX half:**
+  - The Bank of Canada fetcher and FX service (haiku/medium).
+  - The weekday scheduler and `/api/fx/*` (sonnet/medium).
+  - Two new dependencies, APScheduler and tzdata (D-32).
+  - Prices and the CAD value screen wait on P-2.
+- [CHANGED] `add-broker-importer` skill: the interface now matches what was built.
+- [BLOCKED] The price half of T7 needs the probe results.
+- [VERIFIED] Checks run:
+  - Backend: 432 passed. Each commit's snapshot was also run alone: T5 349, spike 390.
+  - Hook tests 16 OK, `vite build` clean, `alembic check` clean on a fresh DB.
+  - Playwright at 380 px wide: an unknown ticker is rejected, then import, then a re-upload shows "already imported", with no horizontal scroll.
+  - Note: one full-suite run failed once while a worker was mid-edit, and three reruns were green.
+
+---
+
 ## Spike D-14 phase 1: price provider desk research (parked) — 2026-11-13
 
 Branch `claude/nice-darwin-p5e56r`. One worker (sonnet/medium) wrote the shortlist; reviewed and committed as `spike:`.

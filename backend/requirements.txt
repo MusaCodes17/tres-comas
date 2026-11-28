@@ -5,3 +5,5 @@ alembic==1.14.0
 pydantic==2.10.6
 pytest==8.3.4
 httpx==0.28.1  # outbound HTTP, imported only in app/connections/ (INV-7); also the test client
+APScheduler==3.10.4  # in-process FX poller (T7); one scheduler, so uvicorn runs --workers 1
+tzdata==2024.2  # IANA zones (America/Toronto) in the slim container

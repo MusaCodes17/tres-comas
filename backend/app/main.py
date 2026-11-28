@@ -8,15 +8,34 @@ route needs a valid session except those in ``deps.PUBLIC_PATHS``. Interactive
 docs and the OpenAPI schema are off: they would list every route unauthenticated.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
+
+from app.jobs import build_scheduler, scheduler_enabled
 
 from app.routers import accounts as accounts_router
 from app.routers import auth as auth_router
 from app.routers import connections as connections_router
+from app.routers import fx as fx_router
 from app.routers import imports as imports_router
 from app.routers import securities as securities_router
 from app.routers import transactions as transactions_router
 from app.routers.deps import require_session
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Start the in-process scheduler (one per process) unless TRES_COMAS_SCHEDULER=0."""
+    scheduler = build_scheduler() if scheduler_enabled() else None
+    if scheduler is not None:
+        scheduler.start()
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
 
 
 def create_app() -> FastAPI:
@@ -26,6 +45,7 @@ def create_app() -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=lifespan,
         dependencies=[Depends(require_session)],
     )
 
@@ -41,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(transactions_router.router)
     app.include_router(connections_router.router)
     app.include_router(imports_router.router)
+    app.include_router(fx_router.router)
 
     return app
 
