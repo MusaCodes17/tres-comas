@@ -6,13 +6,18 @@
  * parsed to Number (INV-9). The server owns every rule; callers show `detail`.
  */
 
-/** Error carrying the HTTP status and a human-readable server message. */
+/**
+ * Error carrying the HTTP status and a human-readable server message.
+ * `payload` is the parsed response body, for callers that need structured
+ * detail (e.g. the 422 import errors); it is null when the body was not JSON.
+ */
 export class ApiError extends Error {
-  constructor(status, detail) {
+  constructor(status, detail, payload = null) {
     super(detail);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    this.payload = payload;
   }
 }
 
@@ -48,7 +53,7 @@ async function request(path, { method = "GET", body } = {}) {
     } catch {
       payload = null;
     }
-    throw new ApiError(res.status, extractDetail(payload, res.status));
+    throw new ApiError(res.status, extractDetail(payload, res.status), payload);
   }
   if (res.status === 204) return null;
   return res.json();
@@ -76,6 +81,18 @@ export const api = {
 
   listPositions: (accountId, { includeClosed = false } = {}) =>
     request(`/api/accounts/${accountId}/positions?include_closed=${includeClosed ? "true" : "false"}`),
+
+  previewImport: (accountId, content) =>
+    request(`/api/accounts/${accountId}/imports/preview`, {
+      method: "POST",
+      body: { adapter: "wealthsimple", content },
+    }),
+  runImport: (accountId, content) =>
+    request(`/api/accounts/${accountId}/imports`, {
+      method: "POST",
+      body: { adapter: "wealthsimple", content },
+    }),
+  listImports: (accountId) => request(`/api/accounts/${accountId}/imports`),
 
   listConnections: () => request("/api/connections"),
   setConnectionEnabled: (id, enabled) =>

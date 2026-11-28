@@ -1,3 +1,4 @@
+import ImportPanel from "../components/ImportPanel.jsx";
 import PositionsList from "../components/PositionsList.jsx";
 import TransactionForm from "../components/TransactionForm.jsx";
 import TransactionList from "../components/TransactionList.jsx";
@@ -19,6 +20,7 @@ export default function AccountDetail({ account, onBack }) {
       </div>
       <PositionsList accountId={account.id} />
       <TransactionForm account={account} />
+      <ImportPanel accountId={account.id} />
       <TransactionList account={account} />
     </section>
   );

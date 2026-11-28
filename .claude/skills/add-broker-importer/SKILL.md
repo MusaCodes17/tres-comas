@@ -5,22 +5,21 @@ description: Use when building or changing a broker file adapter — the Wealths
 
 # Add a broker importer
 
-**Invariants:** INV-1 (files only, never a broker API), INV-2 (rows go through the ledger), INV-8 (no account numbers), INV-9 (Decimal). **Decisions:** D-2, D-7, C-1, P-3.
+**Invariants:** INV-1 (files only, never a broker API), INV-2 (rows go through the ledger), INV-8 (no account numbers), INV-9 (Decimal). **Decisions:** D-2, D-7, C-1, D-29, D-30.
 
 ## Required context
 - `AGENTS.md` §6 (idempotent import, real exports are private, ticker identity).
 - `docs/architecture.md` §6 (CSV import and reconciliation flows).
 - The `ledger-write-path` skill.
 
-## The interface (D-7)
+## The interface (D-7, as built in T5)
 ```python
-class BrokerAdapter(Protocol):
-    name: str                       # "wealthsimple"
-    def sniff(self, header: list[str]) -> Literal["activity", "holdings"] | None: ...
-    def parse_activity(self, rows: Iterable[dict[str, str]]) -> list[ParsedTransaction]: ...
-    def parse_holdings(self, rows: Iterable[dict[str, str]]) -> list[ParsedHolding]: ...
+class ImportAdapter(Protocol):          # app/importers/base.py
+    name: str                           # "wealthsimple"
+    file_kind: str                      # "activity" (T10 adds "holdings")
+    def parse(self, content: str) -> ParseResult: ...   # rows, skipped, errors
 ```
-Adapters **parse only**: no session, no DB, no network. They return dataclasses with `Decimal` fields, currency, ticker + exchange, a stable `natural_key`, and the source line number. Adding a broker = one new file in `importers/` registered in `importers/__init__.py`. The ledger never changes for a new broker.
+Adapters **parse only**: no session, no DB, no network. `ParsedRow` carries `Decimal` fields (amount as a non-negative magnitude), currency, ticker, trade date and the source line number. Security resolution, the D-29 `natural_key`, dedup and the ledger writes live in `services/imports.py` (preview never writes; import is all-or-nothing, D-30). Adding a broker = one new file in `importers/` plus an entry in `services.imports.ADAPTERS`. The ledger never changes for a new broker.
 
 ## Workflow
 1. Read the real export's **header row only** with Musa (or have Musa describe it). Never paste, commit or log real rows.

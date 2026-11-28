@@ -1,0 +1,9 @@
+date,transaction,description,amount,balance,currency
+2026-02-27,BUY,"XEQT - iShares Core Equity ETF Portfolio: Bought 2.5000 shares at $30.00 per share (executed at 2026-02-26)",-75.00,925.00,CAD
+2026-03-01,BUY,"ZUAG.F - Example Aggregate Bond Fund: Bought 10 shares at $1,234.50 per share (executed at 2026-02-28)","-12,345.00",100.00,CAD
+2026-03-02,BUY,"XEQT - iShares Core Equity ETF Portfolio: Bought 1.0000 shares at $30.00 per share (executed at 2026-03-02)",-30.00,70.00,CAD
+2026-03-02,BUY,"XEQT - iShares Core Equity ETF Portfolio: Bought 1.0000 shares at $30.00 per share (executed at 2026-03-02)",-30.00,70.00,CAD
+2026-03-05,SELL,"XEQT - iShares Core Equity ETF Portfolio: Sold 1.0000 shares at $31.00 per share (executed at 2026-03-04)",31.00,101.00,CAD
+2026-03-10,DIV,"ZCB - BMO Corporate Bond Index ETF CAD: Cash dividend distribution, received on 2026-03-10, record date of 2026-03-04",4.25,105.25,CAD
+2026-03-01,RECALL,"XGRO - iShares Core Growth ETF Portfolio: Loan of 1.0000 shares terminated (executed at 2026-03-01)",0.0,105.25,CAD
+

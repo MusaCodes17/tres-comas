@@ -113,6 +113,34 @@ function useLedgerInvalidation(accountId) {
     ]);
 }
 
+export function useImports(accountId) {
+  return useQuery({
+    queryKey: ["imports", accountId],
+    queryFn: () => api.listImports(accountId),
+  });
+}
+
+/** Dry run of a CSV import. Writes nothing; the result drives the preview. */
+export function usePreviewImport(accountId) {
+  return useMutation({
+    mutationFn: (content) => api.previewImport(accountId, content),
+  });
+}
+
+/** Commits an import, then refreshes the ledger views and the import history. */
+export function useRunImport(accountId) {
+  const qc = useQueryClient();
+  const invalidateLedger = useLedgerInvalidation(accountId);
+  return useMutation({
+    mutationFn: (content) => api.runImport(accountId, content),
+    onSuccess: () =>
+      Promise.all([
+        invalidateLedger(),
+        qc.invalidateQueries({ queryKey: ["imports", accountId] }),
+      ]),
+  });
+}
+
 export function useCreateTransaction(accountId) {
   const invalidate = useLedgerInvalidation(accountId);
   return useMutation({

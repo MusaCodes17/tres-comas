@@ -28,7 +28,7 @@ Eleven tasks, each one subagent and one commit, run through `/orchestrate`. T1�
 | T2 | Schema and migrations for the ten tables (decided D-15–D-18) | Small | T1 | INV-2, INV-8, INV-9 | Done 2026-11-13 |
 | T3 | Position derivation and the ledger write path, tests for buys, sells, splits, voids, fractional shares (decided D-19–D-22) | Complex | T2 | INV-2, INV-9 | Done 2026-11-13 |
 | T4 | Auth, account CRUD, manual transaction form (F1) (decided D-23–D-25) | Medium | T3 | INV-2, INV-3, INV-6, INV-8, INV-9 | Done 2026-11-13 |
-| T5 | Importer interface + Wealthsimple activity adapter with dedup (F2) (P-3 decided as D-29; needs the export header) | Medium | T3 | INV-1, INV-2, INV-8, INV-9 | Not started |
+| T5 | Importer interface + Wealthsimple activity adapter with dedup (F2) (P-3 decided as D-29; needs the export header) | Medium | T3 | INV-1, INV-2, INV-8, INV-9 | Done (D-30) |
 | T6 | Connection registry and outbound log (decided D-26–D-28) | Small | T2 | INV-1, INV-3, INV-4, INV-7 | Done 2026-11-13 |
 | — | **Spike (D-14):** 2–3 price providers vs nine tickers + three funds of funds (decide P-2) | Small | T6 | INV-4 | Parked: phase 1 done (EODHD, FMP shortlisted); local probe pending |
 | T7 | Price and FX poller on a schedule, through the registry (F3) | Medium | T6, spike | INV-4, INV-7, INV-9 | Not started |

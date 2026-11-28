@@ -1,0 +1,6 @@
+date,transaction,description,amount,balance,currency
+2026-03-01,WIRE,"XEQT - iShares Core Equity ETF Portfolio: Something happened",-5.00,10.00,CAD
+2026-03-02,BUY,"XEQT - iShares Core Equity ETF Portfolio: Bought 1.0000 shares at $30.00 per share (executed at 2026-03-02)",30.00,10.00,CAD
+2026-03-03,BUY,"XEQT - iShares Core Equity ETF Portfolio: Purchased some shares",-30.00,10.00,CAD
+2026-13-45,DIV,"ZCB - BMO Corporate Bond Index ETF CAD: Cash dividend distribution, received on 2026-03-10, record date of 2026-03-04",4.25,10.00,CAD
+2026-03-04,BUY,"XEQT - iShares Core Equity ETF Portfolio: Bought 1.0000 shares at $30.00 per share (executed at 2026-03-04)",-30.00,10.00,CAD
