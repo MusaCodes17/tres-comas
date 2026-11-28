@@ -39,7 +39,7 @@ def test_create_market_data_row_disabled(authed_client, monkeypatch):
     assert body["name"] == "example_feed"
     assert body["kind"] == "market_data"
     assert body["direction"] == "outbound"
-    assert body["scope"] == EXAMPLE_SCOPE
+    assert body["scope"] == {**EXAMPLE_SCOPE, "rename": {}, "fixed": {}}
     assert body["secret_env_key"] == "EXAMPLE_KEY"
     assert body["enabled"] is False
     assert body["secret_configured"] is False
@@ -136,3 +136,29 @@ def test_connections_api_routes_require_auth(api_client):
     assert api_client.post("/api/connections", json={}).status_code == 401
     assert api_client.patch("/api/connections/1", json={"enabled": True}).status_code == 401
     assert api_client.get("/api/connections/1/log").status_code == 401
+
+
+def test_create_with_rename_and_fixed_and_get_shows_them(authed_client):
+    scope = {
+        "hosts": ["api.example.com"],
+        "params": ["tickers", "start_date", "end_date"],
+        "auth": {"param": "api_token"},
+        "rename": {"start_date": "from", "end_date": "to"},
+        "fixed": {"fmt": "json"},
+    }
+    r = authed_client.post(
+        "/api/connections",
+        json={"name": "eod_feed", "kind": "market_data", "scope": scope, "secret_env_key": "EOD_KEY"},
+    )
+    assert r.status_code == 201
+    assert r.json()["scope"] == scope
+    rows = authed_client.get("/api/connections").json()
+    row = next(x for x in rows if x["name"] == "eod_feed")
+    assert row["scope"]["rename"] == {"start_date": "from", "end_date": "to"}
+    assert row["scope"]["fixed"] == {"fmt": "json"}
+
+
+def test_create_with_bad_fixed_value_400_or_422(authed_client):
+    scope = {"hosts": ["api.example.com"], "params": ["tickers"], "fixed": {"note": "12.5 shares"}}
+    r = authed_client.post("/api/connections", json={"name": "bad_feed", "kind": "market_data", "scope": scope})
+    assert r.status_code in (400, 422)

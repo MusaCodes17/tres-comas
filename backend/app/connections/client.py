@@ -136,6 +136,21 @@ def call(
     endpoint = _check_url(url, scope.get("hosts", []))
     query, tickers = _check_params(params, scope.get("params", []))
 
+    # Rows stored before rename/fixed existed have neither key: treat as empty.
+    rename = scope.get("rename") or {}
+    fixed = scope.get("fixed") or {}
+    outgoing: dict[str, str] = {}
+    for key, value in query.items():
+        provider_key = rename.get(key, key)
+        if provider_key in outgoing:
+            raise ScopeViolation(f"param name {provider_key!r} collides after rename")
+        outgoing[provider_key] = value
+    for key, value in fixed.items():
+        if key in outgoing:
+            raise ScopeViolation(f"fixed param {key!r} collides with another param")
+        outgoing[key] = value
+    query = outgoing
+
     headers: dict[str, str] = {}
     if row.secret_env_key:
         auth = scope.get("auth")
@@ -147,6 +162,8 @@ def call(
         if "header" in auth:
             headers[auth["header"]] = f"{auth.get('prefix', '')}{secret}"
         else:
+            if auth["param"] in query:
+                raise ScopeViolation(f"auth param {auth['param']!r} collides with another param")
             query[auth["param"]] = secret
 
     own_client = client is None

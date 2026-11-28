@@ -116,7 +116,19 @@ Not shortlisted: TMX (no retail API), QuoteMedia (send one email asking for deve
 
 - **Providers:** EODHD and Financial Modeling Prep (Musa's pick). Twelve Data and Finnhub are not probed unless both disappoint.
 - **Where:** on Musa's own machine, not in a cloud session. EODHD takes its key only as `?api_token=` in the query string (confirmed on eodhd.com's EOD API page), and the cloud session's credential store can inject keys only as headers. Musa sets `EODHD_API_KEY` and `FMP_API_KEY` in a local shell, runs the probe, and pastes back the coverage table. Keys never enter the repo, the chat or a cloud container (INV-3).
-- **Still to build when unparked:** a small probe script that seeds two disabled registry rows in a throwaway SQLite file, enables them, sends requests only through `connections.call()` (query-param auth is already supported), and prints a coverage table with no key values. It can be built and tested with a faked transport before Musa's run.
+- **Probe built (2026-11-28):** `backend/scripts/provider_probe.py`, tested with a faked transport (`tests/test_provider_probe.py`). It creates the `eodhd` and `fmp` rows in a throwaway SQLite file, sends every request through `connections.call()` (scope `rename`/`fixed`, D-31), and prints coverage tables and log counts, never keys or URLs with queries. EODHD's free tier is 20 calls/day; the probe stays at about 16.
+
+### How Musa runs it (laptop, once)
+
+```bash
+git clone <repo> && cd tres-comas && git checkout claude/nice-darwin-p5e56r
+cd backend && python3 -m venv venv && venv/bin/pip install -r requirements.txt
+export EODHD_API_KEY=...   # typed into your own shell only
+export FMP_API_KEY=...
+venv/bin/python -m scripts.provider_probe            # add --skip-holdings to save calls
+```
+
+Paste the printed tables back into the session. They contain tickers, dates, closes and holdings stats only. Weight field names and the EODHD fundamentals path are unconfirmed, and an unexpected shape prints its top-level key names so the probe can be fixed.
 - **Cloud environment:** a personal `tres-comas` environment now allows `eodhd.com` and `financialmodelingprep.com`, so public docs pages can be read from cloud sessions. No secrets are stored on it.
 
 ## Phase 2 plan (detail)

@@ -41,6 +41,11 @@ SECRET_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+$")
 HEADER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9\-]*$")
 PARAM_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# A fixed (constant) query value: short, no whitespace, '&', '=', ',' or '/', so it
+# cannot smuggle portfolio data (INV-4).
+FIXED_VALUE_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,32}$")
+MAX_FIXED_PARAMS = 5
+CANONICAL_MARKET_PARAMS = frozenset({"tickers", "series", "start_date", "end_date"})
 
 
 def _direction_for(kind: str) -> str:
@@ -51,7 +56,7 @@ def _validate_scope(kind: str, scope: dict) -> dict:
     """Return a normalised scope dict or raise ValueError."""
     if not isinstance(scope, dict):
         raise ValueError("scope must be an object")
-    unknown = set(scope) - {"hosts", "params", "auth"}
+    unknown = set(scope) - {"hosts", "params", "auth", "rename", "fixed"}
     if unknown:
         raise ValueError(f"unknown scope keys: {sorted(unknown)}")
 
@@ -95,7 +100,55 @@ def _validate_scope(kind: str, scope: dict) -> dict:
         else:
             raise ValueError('scope.auth must be {"header", "prefix"} or {"param"}')
 
-    return {"hosts": hosts, "params": params, "auth": auth}
+    auth_param = auth["param"] if isinstance(auth, dict) and "param" in auth else None
+    rename, fixed = _validate_rename_fixed(kind, scope, params, auth_param)
+    return {"hosts": hosts, "params": params, "auth": auth, "rename": rename, "fixed": fixed}
+
+
+def _validate_rename_fixed(
+    kind: str, scope: dict, params: list[str], auth_param: str | None
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Validate scope.rename and scope.fixed (INV-4: constants are never portfolio data)."""
+    rename = scope.get("rename", {})
+    fixed = scope.get("fixed", {})
+    if not isinstance(rename, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in rename.items()
+    ):
+        raise ValueError("scope.rename must be an object of strings")
+    if not isinstance(fixed, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in fixed.items()
+    ):
+        raise ValueError("scope.fixed must be an object of strings")
+
+    for canonical, target in rename.items():
+        if canonical not in params:
+            raise ValueError(f"scope.rename key {canonical!r} is not in scope.params")
+        if not PARAM_NAME_RE.match(target):
+            raise ValueError(f"scope.rename target {target!r} must be a parameter name")
+        if target in params and target != canonical:
+            raise ValueError(f"scope.rename target {target!r} is another canonical param")
+        if auth_param is not None and target == auth_param:
+            raise ValueError(f"scope.rename target {target!r} collides with the auth param")
+    if len(set(rename.values())) != len(rename):
+        raise ValueError("scope.rename targets must be unique")
+
+    if len(fixed) > MAX_FIXED_PARAMS:
+        raise ValueError(f"scope.fixed takes at most {MAX_FIXED_PARAMS} entries")
+    if fixed and kind == "mcp_client":
+        raise ValueError("an mcp_client connection takes no fixed params")
+    targets = set(rename.values())
+    for name, value in fixed.items():
+        if not PARAM_NAME_RE.match(name):
+            raise ValueError(f"scope.fixed name {name!r} must be a parameter name")
+        if name in CANONICAL_MARKET_PARAMS:
+            raise ValueError(f"scope.fixed name {name!r} is a canonical param name")
+        if name in targets:
+            raise ValueError(f"scope.fixed name {name!r} is a rename target")
+        if auth_param is not None and name == auth_param:
+            raise ValueError(f"scope.fixed name {name!r} collides with the auth param")
+        if not FIXED_VALUE_RE.match(value):
+            raise ValueError(f"scope.fixed value for {name!r} must match [A-Za-z0-9_.:-]{{1,32}} (INV-4)")
+    return dict(rename), dict(fixed)
 
 
 def list_connections(db: Session) -> list[Connection]:

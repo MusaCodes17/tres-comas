@@ -387,3 +387,130 @@ def test_inv3_registry_never_returns_secret_values(session, monkeypatch):
     assert SECRET not in json.dumps(view, default=str)
     monkeypatch.delenv("PRICES_API_KEY")
     assert registry.public_view(row)["secret_configured"] is False
+
+
+# ---------------------------------------------------- rename / fixed params
+
+def _rf_scope(**over):
+    scope = {
+        "hosts": [HOST],
+        "params": ["tickers", "start_date", "end_date"],
+        "auth": None,
+        "rename": {"start_date": "from", "end_date": "to"},
+        "fixed": {"fmt": "json"},
+    }
+    scope.update(over)
+    return scope
+
+
+_DATES = {"tickers": ["AAPL"], "start_date": date(2026, 1, 2), "end_date": date(2026, 1, 9)}
+
+
+def test_rename_sends_provider_name_and_not_canonical(session):
+    _make(session, scope=_rf_scope(fixed={}))
+    rec = Recorder()
+    connections.call(session, "prices", url=URL, params=_DATES, client=rec.client())
+    q = rec.requests[0].url.params
+    assert q["from"] == "2026-01-02" and q["to"] == "2026-01-09" and q["tickers"] == "AAPL"
+    assert "start_date" not in q and "end_date" not in q
+
+
+def test_fixed_params_are_sent(session):
+    _make(session, scope=_rf_scope(rename={}, fixed={"fmt": "json", "period": "d"}))
+    rec = Recorder()
+    connections.call(session, "prices", url=URL, params=_DATES, client=rec.client())
+    q = rec.requests[0].url.params
+    assert q["fmt"] == "json" and q["period"] == "d" and q["start_date"] == "2026-01-02"
+
+
+def test_auth_param_rename_and_fixed_together(session, monkeypatch):
+    monkeypatch.setenv("PRICES_KEY", SECRET)
+    _make(session, scope=_rf_scope(auth={"param": "api_token"}), secret_env_key="PRICES_KEY")
+    rec = Recorder()
+    connections.call(session, "prices", url=URL, params=_DATES, client=rec.client())
+    q = dict(rec.requests[0].url.params)
+    assert q == {"tickers": "AAPL", "from": "2026-01-02", "to": "2026-01-09", "fmt": "json", "api_token": SECRET}
+    log = session.query(OutboundLog).one()
+    assert log.tickers_sent == '["AAPL"]' and "?" not in log.endpoint and SECRET not in log.endpoint
+
+
+def test_legacy_scope_without_rename_or_fixed_still_works(session):
+    row = _make(session)
+    row.scope = json.dumps({"hosts": [HOST], "params": ["tickers", "start_date"], "auth": None})
+    session.commit()
+    rec = Recorder()
+    connections.call(
+        session, "prices", url=URL,
+        params={"tickers": ["AAPL"], "start_date": date(2026, 1, 2)}, client=rec.client(),
+    )
+    q = rec.requests[0].url.params
+    assert q["tickers"] == "AAPL" and q["start_date"] == "2026-01-02"
+
+
+def test_seeded_boc_valet_scope_still_validates_and_calls(session):
+    row = session.query(Connection).filter_by(name="boc_valet").one()
+    registry.set_enabled(session, connection_id=row.id, enabled=True)
+    session.commit()
+    rec = Recorder()
+    scope = json.loads(row.scope)
+    url = f"https://{scope['hosts'][0]}/valet/observations/FXUSDCAD/json"
+    connections.call(session, "boc_valet", url=url, client=rec.client())
+    assert rec.hits == 1
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"rename": {"series": "sym"}},  # key not in scope.params
+        {"rename": {"start_date": "from-date"}},  # bad name
+        {"rename": {"start_date": "1from"}},  # bad name
+        {"rename": {"start_date": "x", "end_date": "x"}},  # duplicate target
+        {"rename": {"start_date": "tickers"}},  # another canonical param
+        {"rename": {"start_date": "end_date"}},  # another canonical param
+        {"rename": {"start_date": "fmt"}, "fixed": {"fmt": "json"}},  # fixed name == target
+        {"rename": {"start_date": "api_token"}, "auth": {"param": "api_token"}},  # auth collision
+        {"rename": ["start_date"]},
+        {"fixed": {"tickers": "AAPL"}},  # canonical name
+        {"fixed": {"series": "X"}},  # canonical name even when not in params
+        {"fixed": {"a b": "x"}},  # bad name
+        {"fixed": {"fmt": "a&b=c"}},  # '&'
+        {"fixed": {"fmt": "has space"}},
+        {"fixed": {"fmt": ""}},
+        {"fixed": {"fmt": "x" * 33}},
+        {"fixed": {f"p{i}": "v" for i in range(6)}},  # more than 5
+        {"fixed": {"api_token": "x"}, "auth": {"param": "api_token"}},  # auth collision
+        {"fixed": {"fmt": 1}},
+    ],
+)
+def test_rename_fixed_validation_rejects(session, over):
+    scope = _rf_scope(rename={}, fixed={})
+    scope.update(over)
+    with pytest.raises(ValueError):
+        registry.create_connection(session, name="bad_one", kind="market_data", scope=scope)
+
+
+def test_fixed_at_most_five_allowed(session):
+    scope = _rf_scope(rename={}, fixed={f"p{i}": "v" for i in range(5)})
+    row = registry.create_connection(session, name="five_ok", kind="market_data", scope=scope)
+    assert len(json.loads(row.scope)["fixed"]) == 5
+
+
+def test_inv4_fixed_params_cannot_carry_portfolio_data(session):
+    for value in ("12.5 shares", "qty=12.5", "AAPL,NVDA", "a&b", "12.5/3"):
+        with pytest.raises(ValueError):
+            registry.create_connection(
+                session, name="leaky", kind="market_data", scope=_rf_scope(rename={}, fixed={"note": value})
+            )
+    assert session.query(Connection).filter_by(name="leaky").count() == 0
+
+
+def test_call_refuses_collision_in_tampered_stored_scope(session):
+    row = _make(session)
+    row.scope = json.dumps(
+        {"hosts": [HOST], "params": ["tickers", "start_date"], "auth": None, "fixed": {"tickers": "X"}}
+    )
+    session.commit()
+    rec = Recorder()
+    with pytest.raises(ScopeViolation):
+        connections.call(session, "prices", url=URL, params={"tickers": ["AAPL"]}, client=rec.client())
+    assert rec.hits == 0
